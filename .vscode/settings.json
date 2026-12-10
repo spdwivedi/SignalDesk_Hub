@@ -1,0 +1,10 @@
+{
+    "files.watcherExclude": {
+        "**/.git/**": true,
+        "**/.pytest_cache/**": true,
+        "**/__pycache__/**": true,
+        "**/venv/**": true,
+        "**/*.db": true
+    },
+    "python.analysis.indexing": false
+}
