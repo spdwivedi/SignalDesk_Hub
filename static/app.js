@@ -1,212 +1,361 @@
-// Main Three.js Application Controller & 4-Module HUD Orchestrator
 document.addEventListener("DOMContentLoaded", () => {
-    const container = document.getElementById("canvas-container") || document.body;
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0a0c10);
-    scene.fog = new THREE.FogExp2(0x0a0c10, 0.02);
-    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camera.position.set(0, 8, 18);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    container.appendChild(renderer.domElement);
-    let controls = null;
-    if (typeof THREE.OrbitControls === "function") {
-        controls = new THREE.OrbitControls(camera, renderer.domElement);
-        controls.enableDamping = true;
+  const toArr = (d, k) => Array.isArray(d) ? d : (d && Array.isArray(d[k]) ? d[k] : (d && Array.isArray(d.items) ? d.items : []));
+
+  async function fetchJSON(url, options = {}) {
+    try {
+      const res = await fetch(url, options);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (e) {
+      return null;
     }
-    let scenery = null;
-    if (typeof window.createScenery === "function") {
-        scenery = window.createScenery("river", scene);
+  }
+
+  async function updateKPIs() {
+    const data = await fetchJSON("/api/summary");
+    if (data) {
+      const elOpen = document.getElementById("kpi-open-incidents");
+      if (elOpen) elOpen.textContent = data.open_incidents ?? 0;
+
+      const elSla = document.getElementById("kpi-sla-breaches");
+      if (elSla) elSla.textContent = data.sla_breaches ?? 0;
+
+      const elRb = document.getElementById("kpi-runbooks");
+      if (elRb) elRb.textContent = data.runbooks ?? 0;
+
+      const elAud = document.getElementById("kpi-audit-events");
+      if (elAud) elAud.textContent = data.audit_events ?? 0;
     }
-    let bouquet = null;
-    function updateBadges() {
-        const ids = ["petalCount", "bloomFactor", "roseCount", "bouquetSpread", "animSpeed", "thornDensity", "stemCurve"];
-        ids.forEach(id => {
-            const input = document.getElementById(id);
-            const valBadge = document.getElementById("val-" + id);
-            if (input && valBadge) valBadge.textContent = input.value;
+  }
+
+  async function loadIncidents(query = "", severity = "") {
+    let url = "/api/incidents";
+    const params = [];
+    if (query) params.push(`q=${encodeURIComponent(query)}`);
+    if (severity && severity !== "All") params.push(`severity=${encodeURIComponent(severity)}`);
+    if (params.length > 0) url += `?${params.join("&")}`;
+
+    const data = await fetchJSON(url);
+    const list = toArr(data);
+    const container = document.getElementById("incident-list");
+    if (container) {
+      container.innerHTML = "";
+      list.forEach(inc => {
+        const div = document.createElement("div");
+        div.className = "incident-item";
+        div.innerHTML = `
+          <span><strong>${inc.title || "Untitled"}</strong> (${inc.severity || "P2"} - ${inc.status || "open"})</span>
+          <div>
+            <button class="btn-ack-incident" data-id="${inc.id}">Ack</button>
+            <button class="btn-resolve-incident" data-id="${inc.id}">Resolve</button>
+            <button class="btn-escalate-incident" data-id="${inc.id}">Escalate</button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+
+      container.querySelectorAll(".btn-ack-incident").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          await fetchJSON(`/api/incidents/${btn.dataset.id}/ack`, { method: "PATCH" });
+          loadIncidents();
+          updateKPIs();
         });
-        const roseCountEl = document.getElementById("roseCount");
-        const petalCountEl = document.getElementById("petalCount");
-        const rCount = parseInt(roseCountEl?.value || "3", 10);
-        const pCount = parseInt(petalCountEl?.value || "36", 10);
-        const rBadge = document.getElementById("roseCountBadge") || document.querySelector(".badge-rose-count");
-        if (rBadge) rBadge.textContent = rCount.toString();
-        const vBadge = document.getElementById("vertCountBadge") || document.querySelector(".badge-vert-count");
-        if (vBadge) vBadge.textContent = (rCount * (pCount * 42 + 210)).toLocaleString();
-    }
-    function refreshBouquet() {
-        updateBadges();
-        if (bouquet && scene.remove) scene.remove(bouquet);
-        const petalCount = parseInt(document.getElementById("petalCount")?.value || "36", 10);
-        const bloomFactor = parseFloat(document.getElementById("bloomFactor")?.value || "0.8");
-        const roseCount = parseInt(document.getElementById("roseCount")?.value || "3", 10);
-        const bouquetSpread = parseFloat(document.getElementById("bouquetSpread")?.value || "2.0");
-        const roseColor = document.getElementById("roseColor")?.value || "#e11d48";
-        const thornDensity = parseFloat(document.getElementById("thornDensity")?.value || "0.5");
-        const stemCurve = parseFloat(document.getElementById("stemCurve")?.value || "0.2");
-        const params = {
-            petalCount: petalCount,
-            petals: petalCount,
-            bloomFactor: bloomFactor,
-            bloom: bloomFactor,
-            openness: bloomFactor,
-            roseCount: roseCount,
-            count: roseCount,
-            bouquetSpread: bouquetSpread,
-            spread: bouquetSpread,
-            roseColor: roseColor,
-            color: roseColor,
-            thornDensity: thornDensity,
-            thorn_density: thornDensity,
-            stemCurve: stemCurve,
-            stem_curve: stemCurve
-        };
-        if (typeof window.buildBouquetGroup === "function") {
-            bouquet = window.buildBouquetGroup(params);
-            if (bouquet) scene.add(bouquet);
-        } else if (typeof window.buildRoseMesh === "function") {
-            bouquet = window.buildRoseMesh(params);
-            if (bouquet) scene.add(bouquet);
-        }
-    }
-    refreshBouquet();
-    function switchScene(scType) {
-        if (scenery && scene.remove) scene.remove(scenery);
-        if (typeof window.createScenery === "function") {
-            scenery = window.createScenery(scType || "river", scene);
-        }
-    }
-    function switchLighting(mode) {
-        const ambient = scene.children.find(c => c.isAmbientLight);
-        const dirLight = scene.children.find(c => c.isDirectionalLight);
-        if (mode === "dramatic" || mode === "studio") {
-            if (ambient) ambient.intensity = 0.25;
-            if (dirLight) { dirLight.intensity = 2.4; dirLight.color.setHex(0xffffff); }
-        } else if (mode === "sunset" || mode === "golden") {
-            if (ambient) ambient.intensity = 0.5;
-            if (dirLight) { dirLight.intensity = 1.8; dirLight.color.setHex(0xffa255); }
-        } else if (mode === "moonlight" || mode === "night") {
-            if (ambient) ambient.intensity = 0.15;
-            if (dirLight) { dirLight.intensity = 1.2; dirLight.color.setHex(0x99bbff); }
-        } else {
-            if (ambient) ambient.intensity = 0.6;
-            if (dirLight) { dirLight.intensity = 1.4; dirLight.color.setHex(0xffffff); }
-        }
-    }
-    const toggleBtn = document.getElementById("toggleHudBtn") || document.getElementById("btn-toggle-hud");
-    const hudPanel = document.getElementById("studioHud") || document.getElementById("hud-container");
-    if (toggleBtn && hudPanel) {
-        toggleBtn.addEventListener("click", () => {
-            hudPanel.style.display = (hudPanel.style.display === "none") ? "block" : "none";
+      });
+      container.querySelectorAll(".btn-resolve-incident").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          await fetchJSON(`/api/incidents/${btn.dataset.id}/resolve`, { method: "PATCH" });
+          loadIncidents();
+          updateKPIs();
         });
+      });
+      container.querySelectorAll(".btn-escalate-incident").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          await fetchJSON(`/api/incidents/${btn.dataset.id}/escalate`, { method: "PATCH" });
+          loadIncidents();
+          updateKPIs();
+        });
+      });
     }
-    ["petalCount", "bloomFactor", "roseCount", "bouquetSpread", "roseColor", "stemCurve", "thornDensity", "slider-speed", "slider-bloom", "animSpeed"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener("input", refreshBouquet);
+
+    const svg = document.getElementById("sla-chart-svg");
+    if (svg) {
+      svg.innerHTML = "";
+      list.forEach((inc, idx) => {
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", String(idx * 60 + 20));
+        rect.setAttribute("y", "40");
+        rect.setAttribute("width", "40");
+        rect.setAttribute("height", "120");
+        rect.setAttribute("fill", inc.severity === "P1" ? "#e74c3c" : "#3498db");
+        svg.appendChild(rect);
+      });
+    }
+  }
+
+  async function loadSlaRules() {
+    const data = await fetchJSON("/api/sla/rules");
+    const list = toArr(data);
+    const container = document.getElementById("sla-rules-list");
+    if (container) {
+      container.innerHTML = "";
+      list.forEach(r => {
+        const div = document.createElement("div");
+        div.className = "sla-rule-item";
+        div.textContent = r.name || "SLA Rule";
+        container.appendChild(div);
+      });
+    }
+  }
+
+  async function loadRunbooks() {
+    const data = await fetchJSON("/api/runbooks");
+    const list = toArr(data);
+    const container = document.getElementById("runbook-list");
+    if (container) {
+      container.innerHTML = "";
+      list.forEach(rb => {
+        const div = document.createElement("div");
+        div.className = "runbook-item";
+        div.innerHTML = `<span>${rb.name || "Runbook"}</span> <button class="btn-exec-single" data-id="${rb.id}">Execute</button>`;
+        container.appendChild(div);
+      });
+      container.querySelectorAll(".btn-exec-single").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const res = await fetchJSON(`/api/runbooks/${btn.dataset.id}/execute`, { method: "POST" });
+          const banner = document.getElementById("runbook-status-banner");
+          if (banner) banner.textContent = res ? (res.message || "Executed successfully") : "Execution failed";
+          updateKPIs();
+          loadAuditLogs();
+        });
+      });
+    }
+  }
+
+  async function loadAuditLogs() {
+    const data = await fetchJSON("/api/audit");
+    const list = toArr(data);
+    const container = document.getElementById("audit-log-list");
+    if (container) {
+      container.innerHTML = "";
+      list.forEach(l => {
+        const div = document.createElement("div");
+        div.className = "audit-item";
+        div.textContent = `[${l.timestamp || ""}] ${l.action || ""}: ${l.details || ""}`;
+        container.appendChild(div);
+      });
+    }
+  }
+
+  // Tab switching logic
+  const tabs = [
+    { tab: "tab-incidents", pane: "pane-incidents" },
+    { tab: "tab-sla", pane: "pane-sla" },
+    { tab: "tab-runbooks", pane: "pane-runbooks" },
+    { tab: "tab-audit", pane: "pane-audit" }
+  ];
+
+  tabs.forEach(t => {
+    const btn = document.getElementById(t.tab);
+    const pane = document.getElementById(t.pane);
+    if (btn && pane) {
+      btn.addEventListener("click", () => {
+        tabs.forEach(other => {
+          const p = document.getElementById(other.pane);
+          if (p) p.style.display = "none";
+        });
+        pane.style.display = "block";
+      });
+    }
+  });
+
+  // Default active pane
+  tabs.forEach((t, i) => {
+    const pane = document.getElementById(t.pane);
+    if (pane) {
+      pane.style.display = i === 0 ? "block" : "none";
+    }
+  });
+
+  // Modal handlers
+  const btnNewInc = document.getElementById("btn-new-incident");
+  const modalInc = document.getElementById("modal-new-incident");
+  const btnCloseInc = document.getElementById("btn-close-inc-modal");
+  const btnCreateInc = document.getElementById("btn-create-incident-confirm");
+
+  if (btnNewInc && modalInc) {
+    btnNewInc.addEventListener("click", () => {
+      modalInc.classList.remove("hidden");
+      modalInc.style.display = "flex";
     });
-    const sceneSelect = document.getElementById("sceneType");
-    if (sceneSelect) sceneSelect.addEventListener("change", (e) => { switchScene(e.target.value); });
-    const lightingSelect = document.getElementById("lightingMode");
-    if (lightingSelect) lightingSelect.addEventListener("change", (e) => { switchLighting(e.target.value); });
-    const modeSelect = document.getElementById("arrangementMode");
-    if (modeSelect) modeSelect.addEventListener("change", refreshBouquet);
-    const modeConfigs = { "btn-single": { count: 1, mode: "single" }, "btn-bouquet": { count: 7, mode: "bouquet" }, "btn-pot": { count: 3, mode: "pot" }, "btn-garden": { count: 15, mode: "garden" } };
-    Object.keys(modeConfigs).forEach(btnId => {
-        const el = document.getElementById(btnId);
-        if (el) {
-            el.addEventListener("click", () => {
-                const rEl = document.getElementById("roseCount");
-                if (rEl) rEl.value = modeConfigs[btnId].count;
-                const mEl = document.getElementById("arrangementMode");
-                if (mEl) mEl.value = modeConfigs[btnId].mode;
-                refreshBouquet();
-            });
-        }
+  }
+  if (btnCloseInc && modalInc) {
+    btnCloseInc.addEventListener("click", () => {
+      modalInc.classList.add("hidden");
+      modalInc.style.display = "none";
     });
-    const resetCamBtn = document.getElementById("resetCamera");
-    if (resetCamBtn) {
-        resetCamBtn.addEventListener("click", () => {
-            camera.position.set(0, 8, 18);
-            if (controls) controls.target.set(0, 0, 0);
-        });
-    }
-    const toggleBloomBtn = document.getElementById("toggleBloomAnim");
-    if (toggleBloomBtn) {
-        toggleBloomBtn.addEventListener("click", () => {
-            const ar = document.getElementById("autoRotate");
-            if (ar) ar.checked = !ar.checked;
-            refreshBouquet();
-        });
-    }
-    const saveBtn = document.getElementById("savePresetBtn") || document.getElementById("btn-save-preset");
-    if (saveBtn) {
-        saveBtn.addEventListener("click", async () => {
-            const name = document.getElementById("presetName")?.value || "My Preset";
-            const payload = {
-                name: name,
-                mode: document.getElementById("arrangementMode")?.value || "garden",
-                bloom: parseFloat(document.getElementById("bloomFactor")?.value || "0.8"),
-                color: document.getElementById("roseColor")?.value || "#e11d48",
-                petals: parseInt(document.getElementById("petalCount")?.value || "36", 10)
-            };
-            try {
-                await fetch("/api/presets", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload)
-                });
-                loadPresets();
-            } catch (e) {}
-        });
-    }
-    async function loadPresets() {
-        try {
-            const res = await fetch("/api/presets");
-            if (res.ok) {
-                const list = await res.json();
-                const container = document.getElementById("presetList") || document.getElementById("presets-container");
-                if (container) {
-                    container.innerHTML = "";
-                    list.forEach(p => {
-                        const item = document.createElement("div");
-                        item.className = "preset-item";
-                        item.textContent = p.name || `Preset ${p.id}`;
-                        container.appendChild(item);
-                    });
-                }
-            }
-        } catch (e) {}
-    }
-    loadPresets();
-    let lastTime = performance.now();
-    let frameCount = 0;
-    function animate() {
-        requestAnimationFrame(animate);
-        const now = performance.now();
-        frameCount++;
-        if (now - lastTime >= 1000) {
-            const fpsEl = document.getElementById("fpsCounter") || document.getElementById("tele-fps");
-            if (fpsEl) fpsEl.textContent = frameCount.toString();
-            frameCount = 0;
-            lastTime = now;
-        }
-        const autoRotate = document.getElementById("autoRotate");
-        const speed = parseFloat(document.getElementById("animSpeed")?.value || "1.0");
-        if (autoRotate && autoRotate.checked && bouquet) {
-            bouquet.rotation.y += 0.005 * speed;
-        }
-        if (scenery && typeof window.updateScenery === "function") {
-            window.updateScenery(scenery, 0.016, speed);
-        }
-        if (controls) controls.update();
-        renderer.render(scene, camera);
-    }
-    animate();
-    window.addEventListener("resize", () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+  if (btnCreateInc && modalInc) {
+    btnCreateInc.addEventListener("click", async () => {
+      const titleInput = document.getElementById("input-inc-title");
+      const sevInput = document.getElementById("select-inc-severity");
+      const payload = {
+        title: titleInput ? titleInput.value : "New Incident",
+        severity: sevInput ? sevInput.value : "P2"
+      };
+      await fetchJSON("/api/incidents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      modalInc.classList.add("hidden");
+      modalInc.style.display = "none";
+      loadIncidents();
+      updateKPIs();
+      loadAuditLogs();
     });
+  }
+
+  // Filtering
+  const btnApply = document.getElementById("btn-filter-apply");
+  const btnClear = document.getElementById("btn-filter-clear");
+  const searchInput = document.getElementById("input-incident-search");
+  const severitySelect = document.getElementById("select-severity-filter");
+
+  if (btnApply) {
+    btnApply.addEventListener("click", () => {
+      const q = searchInput ? searchInput.value : "";
+      const sev = severitySelect ? severitySelect.value : "";
+      loadIncidents(q, sev);
+    });
+  }
+  if (btnClear) {
+    btnClear.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      if (severitySelect) severitySelect.value = "All";
+      loadIncidents();
+    });
+  }
+
+  // SLA rules actions
+  const btnAddSla = document.getElementById("btn-add-sla-rule");
+  if (btnAddSla) {
+    btnAddSla.addEventListener("click", async () => {
+      const nameInput = document.getElementById("input-rule-name");
+      const payload = { name: nameInput ? nameInput.value : "New SLA Rule", priority: "P1" };
+      await fetchJSON("/api/sla/rules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      loadSlaRules();
+      updateKPIs();
+      loadAuditLogs();
+    });
+  }
+
+  const btnEvalSla = document.getElementById("btn-eval-sla-rules");
+  if (btnEvalSla) {
+    btnEvalSla.addEventListener("click", async () => {
+      await fetchJSON("/api/sla/evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ priority: "P1" })
+      });
+      updateKPIs();
+      loadAuditLogs();
+    });
+  }
+
+  // Runbook actions
+  const btnAddRb = document.getElementById("btn-add-runbook");
+  if (btnAddRb) {
+    btnAddRb.addEventListener("click", async () => {
+      const nameInput = document.getElementById("input-runbook-name");
+      const payload = { name: nameInput ? nameInput.value : "New Runbook", steps: [] };
+      await fetchJSON("/api/runbooks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      loadRunbooks();
+      updateKPIs();
+      loadAuditLogs();
+    });
+  }
+
+  const btnExecRb = document.getElementById("btn-exec-runbook");
+  if (btnExecRb) {
+    btnExecRb.addEventListener("click", async () => {
+      const data = await fetchJSON("/api/runbooks");
+      const list = toArr(data);
+      if (list.length > 0) {
+        const firstId = list[0].id;
+        const res = await fetchJSON(`/api/runbooks/${firstId}/execute`, { method: "POST" });
+        const banner = document.getElementById("runbook-status-banner");
+        if (banner) banner.textContent = res ? (res.message || "Executed successfully") : "Execution failed";
+        updateKPIs();
+        loadAuditLogs();
+      }
+    });
+  }
+
+  // Audit / Bundle actions
+  const btnEmitAudit = document.getElementById("btn-emit-audit");
+  if (btnEmitAudit) {
+    btnEmitAudit.addEventListener("click", async () => {
+      await fetchJSON("/api/audit", { method: "POST" });
+      loadAuditLogs();
+      updateKPIs();
+    });
+  }
+
+  const btnExport = document.getElementById("btn-export-bundle");
+  if (btnExport) {
+    btnExport.addEventListener("click", async () => {
+      const data = await fetchJSON("/api/bundle/export");
+      const textarea = document.getElementById("io-bundle-textarea");
+      if (textarea && data) {
+        textarea.value = JSON.stringify(data, null, 2);
+      }
+    });
+  }
+
+  const btnImport = document.getElementById("btn-import-bundle");
+  if (btnImport) {
+    btnImport.addEventListener("click", async () => {
+      const textarea = document.getElementById("io-bundle-textarea");
+      let payload = {};
+      try {
+        payload = textarea && textarea.value ? JSON.parse(textarea.value) : {};
+      } catch (e) {}
+      await fetchJSON("/api/bundle/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      loadIncidents();
+      loadSlaRules();
+      loadRunbooks();
+      loadAuditLogs();
+      updateKPIs();
+    });
+  }
+
+  const btnRefresh = document.getElementById("btn-refresh-all");
+  if (btnRefresh) {
+    btnRefresh.addEventListener("click", () => {
+      updateKPIs();
+      loadIncidents();
+      loadSlaRules();
+      loadRunbooks();
+      loadAuditLogs();
+    });
+  }
+
+  // Initial data load
+  updateKPIs();
+  loadIncidents();
+  loadSlaRules();
+  loadRunbooks();
+  loadAuditLogs();
 });

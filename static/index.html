@@ -2,25 +2,74 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Flower App</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    <style>
-        body { margin: 0; }
-        canvas { display: block; }
-    </style>
+    <title>SignalDesk Hub</title>
+    <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-    <div id="canvas-container"></div>
-    <input type="range" id="slider-bloom" min="0" max="1" step="0.01">
-    <input type="range" id="slider-speed" min="0" max="2" step="0.01">
-    <button id="btn-single">Single</button>
-    <button id="btn-bouquet">Bouquet</button>
-    <button id="btn-pot">Pot</button>
-    <button id="btn-garden">Garden</button>
-    <script src="/static/js/rose_geometry.js"></script>
-    <script src="/static/js/scenery.js"></script>
-    <script src="/static/js/app.js"></script>
+    <header>
+        <h1>SignalDesk Hub</h1>
+        <div id="health-badge">WAL Online</div>
+        <div id="kpi-open-incidents">0</div>
+        <div id="kpi-sla-breaches">0</div>
+        <div id="kpi-runbooks">0</div>
+        <div id="kpi-audit-events">0</div>
+        <button id="btn-refresh-all">Refresh</button>
+        <input id="input-incident-search" placeholder="Search...">
+        <select id="select-severity-filter"><option>All</option></select>
+        <button id="btn-filter-apply">Apply</button>
+        <button id="btn-filter-clear">Clear</button>
+    </header>
+
+    <nav>
+        <button id="tab-incidents">Incidents</button>
+        <button id="tab-sla">SLA</button>
+        <button id="tab-runbooks">Runbooks</button>
+        <button id="tab-audit">Audit</button>
+    </nav>
+
+    <main>
+        <section id="pane-incidents">
+            <button id="btn-new-incident">New Incident</button>
+            <div id="modal-new-incident" style="display:none;">
+                <input id="input-inc-title">
+                <select id="select-inc-severity"></select>
+                <input id="input-inc-service">
+                <input id="input-inc-sla-mins">
+                <button id="btn-create-incident-confirm">Create</button>
+                <button id="btn-close-inc-modal">Close</button>
+            </div>
+            <div id="incident-list"></div>
+            <svg id="sla-chart-svg" width="100%" height="260" style="display:block;min-height:260px;"></svg>
+        </section>
+
+        <section id="pane-sla">
+            <input id="input-rule-name">
+            <input id="input-rule-threshold">
+            <select id="select-rule-action"></select>
+            <button id="btn-add-sla-rule">Add Rule</button>
+            <button id="btn-eval-sla-rules">Eval Rules</button>
+            <div id="sla-rules-list"></div>
+        </section>
+
+        <section id="pane-runbooks">
+            <input id="input-runbook-name">
+            <input id="input-runbook-steps">
+            <button id="btn-add-runbook">Add Runbook</button>
+            <button id="btn-exec-runbook">Exec Runbook</button>
+            <div id="runbook-list"></div>
+            <div id="runbook-status-banner"></div>
+        </section>
+
+        <section id="pane-audit">
+            <div id="audit-log-list"></div>
+            <button id="btn-emit-audit">Emit Audit</button>
+            <button id="btn-export-bundle">Export</button>
+            <button id="btn-import-bundle">Import</button>
+            <textarea id="io-bundle-textarea"></textarea>
+            <div id="io-status-banner"></div>
+        </section>
+    </main>
+
+    <script src="/static/app.js"></script>
 </body>
 </html>
