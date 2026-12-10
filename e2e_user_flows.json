@@ -1,0 +1,87 @@
+[
+  {
+    "step_id": "sd_01_load_and_health",
+    "name": "Load SignalDesk Hub UI and verify WAL health & KPI strip",
+    "route": "/",
+    "actions": [
+      {"type": "wait_for", "selector": "#health-badge", "timeout_ms": 8000},
+      {"type": "assert_text", "value": "SignalDesk Hub", "timeout_ms": 6000},
+      {"type": "assert_visible", "selector": "#sla-chart-svg", "timeout_ms": 5000},
+      {"type": "assert_visible", "selector": "#kpi-open-incidents", "timeout_ms": 5000},
+      {"type": "assert_api_ok", "value": "/api/health", "timeout_ms": 5000},
+      {"type": "assert_api_ok", "value": "/api/summary", "timeout_ms": 5000}
+    ]
+  },
+  {
+    "step_id": "sd_02_create_incident_modal",
+    "name": "Create a new P1 incident via modal form",
+    "route": "/",
+    "actions": [
+      {"type": "click", "selector": "#btn-new-incident", "timeout_ms": 5000},
+      {"type": "fill", "selector": "#input-inc-title", "value": "Checkout Redis Timeout", "timeout_ms": 5000},
+      {"type": "fill", "selector": "#input-inc-service", "value": "checkout-api", "timeout_ms": 5000},
+      {"type": "click", "selector": "#btn-create-incident-confirm", "timeout_ms": 5000},
+      {"type": "wait_for", "value": 400},
+      {"type": "assert_text", "value": "Checkout Redis Timeout", "timeout_ms": 6000}
+    ]
+  },
+  {
+    "step_id": "sd_03_filter_and_triage_incident",
+    "name": "Search, filter, acknowledge and escalate incident",
+    "route": "/",
+    "actions": [
+      {"type": "fill", "selector": "#input-incident-search", "value": "Redis", "timeout_ms": 5000},
+      {"type": "click", "selector": "#btn-filter-apply", "timeout_ms": 5000},
+      {"type": "wait_for", "value": 300},
+      {"type": "click", "selector": ".btn-ack-incident", "timeout_ms": 5000},
+      {"type": "wait_for", "value": 300},
+      {"type": "click", "selector": "#btn-filter-clear", "timeout_ms": 5000}
+    ]
+  },
+  {
+    "step_id": "sd_04_sla_rule_engine",
+    "name": "Add SLA rule and evaluate breaches",
+    "route": "/",
+    "actions": [
+      {"type": "click", "selector": "#tab-sla", "timeout_ms": 5000},
+      {"type": "fill", "selector": "#input-rule-name", "value": "P1 Response SLA", "timeout_ms": 5000},
+      {"type": "fill", "selector": "#input-rule-threshold", "value": "15", "timeout_ms": 5000},
+      {"type": "click", "selector": "#btn-add-sla-rule", "timeout_ms": 5000},
+      {"type": "wait_for", "value": 300},
+      {"type": "assert_text", "value": "P1 Response SLA", "timeout_ms": 5000},
+      {"type": "click", "selector": "#btn-eval-sla-rules", "timeout_ms": 5000},
+      {"type": "wait_for", "value": 300}
+    ]
+  },
+  {
+    "step_id": "sd_05_runbook_pipeline",
+    "name": "Create and execute automated runbook pipeline",
+    "route": "/",
+    "actions": [
+      {"type": "click", "selector": "#tab-runbooks", "timeout_ms": 5000},
+      {"type": "fill", "selector": "#input-runbook-name", "value": "Redis Failover Runbook", "timeout_ms": 5000},
+      {"type": "fill", "selector": "#input-runbook-steps", "value": "drain,failover,verify", "timeout_ms": 5000},
+      {"type": "click", "selector": "#btn-add-runbook", "timeout_ms": 5000},
+      {"type": "wait_for", "value": 300},
+      {"type": "assert_text", "value": "Redis Failover Runbook", "timeout_ms": 5000},
+      {"type": "click", "selector": "#btn-exec-runbook", "timeout_ms": 5000},
+      {"type": "wait_for", "value": 400},
+      {"type": "assert_visible", "selector": "#runbook-status-banner", "timeout_ms": 5000}
+    ]
+  },
+  {
+    "step_id": "sd_06_audit_and_io_roundtrip",
+    "name": "Emit audit event, export bundle JSON, and re-import cleanly",
+    "route": "/",
+    "actions": [
+      {"type": "click", "selector": "#tab-audit", "timeout_ms": 5000},
+      {"type": "click", "selector": "#btn-emit-audit", "timeout_ms": 5000},
+      {"type": "wait_for", "value": 300},
+      {"type": "click", "selector": "#btn-export-bundle", "timeout_ms": 5000},
+      {"type": "wait_for", "value": 300},
+      {"type": "click", "selector": "#btn-import-bundle", "timeout_ms": 5000},
+      {"type": "wait_for", "value": 300},
+      {"type": "assert_no_raw_keys", "timeout_ms": 3000}
+    ]
+  }
+]
