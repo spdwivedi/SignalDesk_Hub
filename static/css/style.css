@@ -1,0 +1,64 @@
+/* Fullscreen 3D Canvas & HUD Overlay */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0a0c10; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
+#canvas-container { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1; pointer-events: auto !important; }
+#canvas-container canvas { width: 100% !important; height: 100% !important; pointer-events: auto !important; display: block; }
+#app:empty, .app-viewport:empty { pointer-events: none !important; display: none !important; }
+#app, .app-viewport { pointer-events: none; }
+#app > *, .app-viewport > * { pointer-events: auto; }
+#studioHud, #hud-container, .hud-overlay, .hud-panel {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 100;
+    pointer-events: auto;
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(8px);
+    padding: 16px 20px;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    max-width: 340px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+}
+.hud-section, .hud-module {
+    position: relative;
+    width: 100%;
+    margin-bottom: 12px;
+    border: none;
+}
+#toggleHudBtn, #btn-toggle-hud, .hud-toggle-btn {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 101;
+    pointer-events: auto;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid #475569;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+#toggleHudBtn:hover, #btn-toggle-hud:hover {
+    background: #334155;
+    border-color: #64748b;
+}
+.hud-header h1 { font-size: 16px; font-weight: 700; margin-bottom: 4px; color: #e2e8f0; }
+.hud-header p.subtitle { font-size: 12px; color: #94a3b8; margin-bottom: 12px; }
+.hud-scroll-body { overflow-y: auto; max-height: calc(100vh - 120px); }
+.hud-panel h2, .hud-section h2 { font-size: 13px; font-weight: 600; color: #cbd5e1; margin-top: 12px; margin-bottom: 6px; border-bottom: 1px solid rgba(148,163,184,0.15); padding-bottom: 4px; }
+.button-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }
+.btn { padding: 6px 12px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+.btn:hover { background: #334155; border-color: #64748b; }
+.btn.active { background: #2563eb; border-color: #3b82f6; }
+label { font-size: 12px; color: #94a3b8; display: flex; align-items: center; justify-content: space-between; margin: 4px 0; }
+input[type="range"] { accent-color: #3b82f6; }
+select, input[type="text"] { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 12px; margin: 4px 0; }
+.preset-list { max-height: 120px; overflow-y: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.preset-item { padding: 4px 8px; background: rgba(30, 41, 59, 0.6); border-radius: 4px; font-size: 11px; color: #cbd5e1; cursor: pointer; }
+.preset-item:hover { background: #334155; }
+.telemetry-pill { position: fixed; bottom: 16px; left: 16px; z-index: 100; pointer-events: auto; background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(6px); padding: 6px 14px; border-radius: 20px; font-size: 12px; color: #94a3b8; border: 1px solid rgba(148,163,184,0.2); }

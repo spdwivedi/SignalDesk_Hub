@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SignalDesk Hub — Incident Command & Operations</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div id="sidebarNav">
+        <h2>SignalDesk Hub</h2>
+        <ul>
+            <li><a href="#pane-incidents" id="tab-incidents" class="tab-link active">Incidents</a></li>
+            <li><a href="#pane-sla" id="tab-sla" class="tab-link">SLA Rules</a></li>
+            <li><a href="#pane-runbooks" id="tab-runbooks" class="tab-link">Runbooks</a></li>
+            <li><a href="#pane-audit" id="tab-audit" class="tab-link">Audit & I/O</a></li>
+        </ul>
+    </div>
+    
+    <div id="mainWorkspace">
+        <header class="header-strip">
+            <div class="header-title">
+                <h1>SignalDesk Hub</h1>
+                <span id="health-badge" class="badge">WAL Online</span>
+            </div>
+            <div class="kpi-strip">
+                <div class="kpi-card">Open Incidents: <span id="kpi-open-incidents">0</span></div>
+                <div class="kpi-card">SLA Breaches: <span id="kpi-sla-breaches">0</span></div>
+                <div class="kpi-card">Runbooks: <span id="kpi-runbooks">0</span></div>
+                <div class="kpi-card">Audit Events: <span id="kpi-audit-events">0</span></div>
+            </div>
+            <div class="header-actions">
+                <button id="btn-refresh-all">Refresh All</button>
+                <input type="text" id="input-incident-search" placeholder="Search incidents...">
+                <select id="select-severity-filter">
+                    <option value="">All Severities</option>
+                    <option value="P1">P1</option>
+                    <option value="P2">P2</option>
+                    <option value="P3">P3</option>
+                </select>
+                <button id="btn-filter-apply">Apply</button>
+                <button id="btn-filter-clear">Clear</button>
+            </div>
+        </header>
+
+        <main class="content-panes">
+            <!-- Incidents Pane -->
+            <section id="pane-incidents" class="pane active">
+                <div class="pane-toolbar">
+                    <button id="btn-new-incident">New Incident</button>
+                </div>
+                <svg id="sla-chart-svg" width="100%" height="260" style="display:block;min-height:260px;"></svg>
+                <div id="incident-list"></div>
+
+                <!-- Modal New Incident -->
+                <div id="modal-new-incident" class="modal" style="display:none;">
+                    <div class="modal-content">
+                        <h3>Create New Incident</h3>
+                        <input type="text" id="input-inc-title" placeholder="Incident Title">
+                        <select id="select-inc-severity">
+                            <option value="P1">P1</option>
+                            <option value="P2">P2</option>
+                            <option value="P3">P3</option>
+                        </select>
+                        <input type="text" id="input-inc-service" placeholder="Service Name">
+                        <input type="number" id="input-inc-sla-mins" placeholder="SLA Mins" value="30">
+                        <button id="btn-create-incident-confirm">Create</button>
+                        <button id="btn-close-inc-modal">Close</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLA Pane -->
+            <section id="pane-sla" class="pane" style="display:none;">
+                <div class="pane-toolbar">
+                    <input type="text" id="input-rule-name" placeholder="Rule Name">
+                    <input type="number" id="input-rule-threshold" placeholder="Threshold (mins)">
+                    <select id="select-rule-action">
+                        <option value="pagerduty">PagerDuty</option>
+                        <option value="slack">Slack</option>
+                        <option value="escalate">Escalate</option>
+                    </select>
+                    <button id="btn-add-sla-rule">Add SLA Rule</button>
+                    <button id="btn-eval-sla-rules">Evaluate SLA Rules</button>
+                </div>
+                <div id="sla-rules-list"></div>
+            </section>
+
+            <!-- Runbooks Pane -->
+            <section id="pane-runbooks" class="pane" style="display:none;">
+                <div class="pane-toolbar">
+                    <input type="text" id="input-runbook-name" placeholder="Runbook Name">
+                    <input type="text" id="input-runbook-steps" placeholder="Steps (comma separated)">
+                    <button id="btn-add-runbook">Add Runbook</button>
+                    <button id="btn-exec-runbook">Execute Runbook</button>
+                </div>
+                <div id="runbook-status-banner">Ready</div>
+                <div id="runbook-list"></div>
+            </section>
+
+            <!-- Audit Pane -->
+            <section id="pane-audit" class="pane" style="display:none;">
+                <div class="pane-toolbar">
+                    <button id="btn-emit-audit">Emit Audit Event</button>
+                    <button id="btn-export-bundle">Export Bundle</button>
+                    <button id="btn-import-bundle">Import Bundle</button>
+                </div>
+                <textarea id="io-bundle-textarea" placeholder="Bundle JSON..."></textarea>
+                <div id="io-status-banner">I/O Idle</div>
+                <div id="audit-log-list"></div>
+            </section>
+        </main>
+    </div>
+
+    <div id="settingsModal" style="display:none;"></div>
+    <div id="statusToast" style="display:none;"></div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
